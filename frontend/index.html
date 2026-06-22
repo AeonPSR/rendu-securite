@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NoteFrais</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f0f2f5; color: #1a1a1a; }
+
+    nav {
+      background: #1e3a5f;
+      color: white;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    nav .brand { font-weight: bold; font-size: 18px; letter-spacing: 1px; }
+    nav a { color: #a8c7f0; text-decoration: none; margin-left: 20px; cursor: pointer; font-size: 14px; }
+    nav a:hover { color: white; }
+
+    .container { max-width: 860px; margin: 32px auto; padding: 0 16px; }
+
+    .card {
+      background: white;
+      padding: 28px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    h2 { margin-bottom: 20px; font-size: 20px; }
+    h4 { font-size: 14px; color: #555; margin-top: 16px; }
+
+    label { display: block; font-size: 13px; color: #555; margin-bottom: 4px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 9px 12px;
+      margin-bottom: 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+    input:focus, textarea:focus, select:focus { outline: 2px solid #2563eb; border-color: transparent; }
+    textarea { resize: vertical; }
+
+    .btn {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-success { background: #16a34a; color: white; }
+    .btn-success:hover { background: #15803d; }
+    .btn-ghost { background: #f3f4f6; color: #374151; }
+    .btn-ghost:hover { background: #e5e7eb; }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #f0f0f0; }
+    th { background: #f8f9fa; font-weight: 600; color: #374151; }
+    tr:hover td { background: #fafafa; }
+
+    .status-pending  { color: #d97706; font-weight: 500; }
+    .status-approved { color: #16a34a; font-weight: 500; }
+    .status-rejected { color: #dc2626; font-weight: 500; }
+    .amount { font-weight: 600; }
+
+    .error { color: #dc2626; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
+    .hidden { display: none; }
+
+    .search-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .search-bar input { margin-bottom: 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-admin { background: #eff6ff; color: #2563eb; }
+    .badge-employee { background: #f0fdf4; color: #16a34a; }
+  </style>
+</head>
+<body>
+
+<nav id="navbar" class="hidden">
+  <span class="brand">💶 NoteFrais</span>
+  <div>
+    <a onclick="showDashboard()">Mes notes</a>
+    <a onclick="showNewExpense()">+ Nouvelle note</a>
+    <span id="nav-admin-link" class="hidden">
+      <a onclick="showAdmin()">Administration</a>
+    </span>
+    <a onclick="logout()" style="color:#f87171;">Déconnexion (<span id="nav-user-name"></span>)</a>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- ===== LOGIN ===== -->
+  <div id="page-login">
+    <div class="card" style="max-width:400px; margin: 60px auto;">
+      <h2>Connexion</h2>
+      <label>Email</label>
+      <input id="login-email" type="email" placeholder="alice@corp.local">
+      <label>Mot de passe</label>
+      <input id="login-password" type="password" placeholder="••••••••">
+      <div id="login-error" class="error"></div>
+      <button class="btn btn-primary" onclick="login()" style="width:100%;">Se connecter</button>
+      <p style="margin-top:14px; font-size:13px; color:#555;">
+        Pas encore de compte ? <a href="#" onclick="showRegister()" style="color:#2563eb;">Créer un compte</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- ===== REGISTER ===== -->
+  <div id="page-register" class="hidden">
+    <div class="card" style="max-width:400px; margin: 60px auto;">
+      <h2>Créer un compte</h2>
+      <label>Nom complet</label>
+      <input id="register-name" type="text" placeholder="Alice Martin">
+      <label>Email</label>
+      <input id="register-email" type="email" placeholder="alice@corp.local">
+      <label>Mot de passe</label>
+      <input id="register-password" type="password" placeholder="••••••••">
+      <div id="register-error" class="error"></div>
+      <button class="btn btn-primary" onclick="register()" style="width:100%;">Créer mon compte</button>
+      <p style="margin-top:14px; font-size:13px; color:#555;">
+        <a href="#" onclick="showLogin()" style="color:#2563eb;">← Retour à la connexion</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- ===== DASHBOARD ===== -->
+  <div id="page-dashboard" class="hidden">
+    <div class="card">
+      <h2>Mes notes de frais</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Titre</th>
+            <th>Montant</th>
+            <th>Catégorie</th>
+            <th>Statut</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="expenses-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== NEW EXPENSE ===== -->
+  <div id="page-new-expense" class="hidden">
+    <div class="card">
+      <h2>Nouvelle note de frais</h2>
+      <label>Titre</label>
+      <input id="expense-title" type="text" placeholder="Déplacement Paris-Lyon">
+      <label>Montant (€)</label>
+      <input id="expense-amount" type="number" step="0.01" placeholder="89.50">
+      <label>Catégorie</label>
+      <select id="expense-category">
+        <option value="transport">Transport</option>
+        <option value="repas">Repas</option>
+        <option value="hébergement">Hébergement</option>
+        <option value="matériel">Matériel</option>
+        <option value="autre">Autre</option>
+      </select>
+      <label>Description</label>
+      <textarea id="expense-description" rows="4" placeholder="Détails de la dépense..."></textarea>
+      <div id="expense-error" class="error"></div>
+      <button class="btn btn-primary" onclick="createExpense()">Soumettre</button>
+      <button class="btn btn-ghost" onclick="showDashboard()" style="margin-left:8px;">Annuler</button>
+    </div>
+  </div>
+
+  <!-- ===== EXPENSE DETAIL ===== -->
+  <div id="page-expense-detail" class="hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px;">
+        <div>
+          <h2 id="detail-title"></h2>
+          <p style="color:#6b7280; font-size:14px; margin-top:4px;">
+            <span id="detail-category"></span> — <span id="detail-amount" class="amount"></span>
+          </p>
+        </div>
+        <span id="detail-status"></span>
+      </div>
+
+      <div style="border-top:1px solid #f0f0f0; padding-top:16px;">
+        <h4>Description</h4>
+        <!--
+          VULN-03: XSS Stocké
+          La description est insérée via innerHTML sans sanitisation.
+          Payload d'exploitation : <img src=x onerror="alert(localStorage.getItem('token'))">
+        -->
+        <div id="detail-description" style="margin-top:10px; font-size:14px; line-height:1.6;"></div>
+      </div>
+
+      <p style="margin-top:20px; color:#9ca3af; font-size:12px;">
+        Créée le <span id="detail-date"></span>
+      </p>
+
+      <div style="margin-top:20px; display:flex; gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="showDashboard()">← Retour</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCurrentExpense()">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ADMIN PANEL ===== -->
+  <div id="page-admin" class="hidden">
+    <div class="card">
+      <h2>Administration — Toutes les notes de frais</h2>
+      <div class="search-bar">
+        <input id="search-input" placeholder="Rechercher dans les notes…" style="max-width:320px;">
+        <button class="btn btn-primary btn-sm" onclick="searchExpenses()">Rechercher</button>
+        <button class="btn btn-ghost btn-sm" onclick="loadAdminExpenses()">Réinitialiser</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Employé</th>
+            <th>Titre</th>
+            <th>Montant</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="admin-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
