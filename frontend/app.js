@@ -1,38 +1,48 @@
 // ============================================================
 // NoteFrais — Frontend Application
-// VULN-04: Token JWT stocké dans localStorage (accessible via JS)
-//          Toutes les requêtes envoient le token dans le header Authorization
+// Fix VULN-04: plus de token en localStorage. La session repose sur un cookie
+//              HttpOnly géré par le serveur; le JS n'a jamais accès au token.
 // ============================================================
 
 let currentUser = null;
-let currentToken = null;
 let currentExpenseId = null;
 
-// --- Initialisation ---
-(function init() {
-  // Vuln: lecture depuis localStorage — un XSS peut voler ce token
-  const token = localStorage.getItem("token");
-  const userStr = localStorage.getItem("user");
-  const user = userStr ? JSON.parse(userStr) : null;
+// Fix VULN-03: échappement HTML pour toute donnée injectée dans du innerHTML.
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[c]));
+}
 
-  if (token && user) {
-    currentToken = token;
-    currentUser = user;
-    setupNav();
-    showDashboard();
-  } else {
-    showLogin();
+// --- Initialisation ---
+(async function init() {
+  // Fix VULN-04: on interroge le serveur via le cookie de session.
+  try {
+    const data = await api("/auth/me");
+    if (data && data.user) {
+      currentUser = data.user;
+      setupNav();
+      showDashboard();
+      return;
+    }
+  } catch {
+    /* pas de session valide */
   }
+  showLogin();
 })();
 
 // --- API helper ---
 function api(path, options = {}) {
   return fetch("/api" + path, {
     ...options,
+    // Fix VULN-04: envoie le cookie HttpOnly; aucun token manipulé en JS.
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      // Vuln: token JWT dans le header — lisible par tout JS malveillant
-      ...(currentToken ? { Authorization: "Bearer " + currentToken } : {}),
       ...(options.headers || {}),
     },
   }).then((r) => r.json());
@@ -78,16 +88,12 @@ async function login() {
   });
 
   if (data.error) {
-    // Vuln: le message d'erreur du serveur est affiché tel quel
-    // ("User not found" vs "Wrong password" révèle si l'email existe)
+    // Le serveur renvoie désormais un message générique ("Invalid credentials").
     document.getElementById("login-error").textContent = data.error;
     return;
   }
 
-  // Vuln: stockage en localStorage
-  localStorage.setItem("token", data.token);
-  localStorage.setItem("user", JSON.stringify(data.user));
-  currentToken = data.token;
+  // Fix VULN-04: aucune donnée sensible stockée côté client; la session est un cookie.
   currentUser = data.user;
   setupNav();
   showDashboard();
@@ -109,18 +115,19 @@ async function register() {
     return;
   }
 
-  localStorage.setItem("token", data.token);
-  localStorage.setItem("user", JSON.stringify(data.user));
-  currentToken = data.token;
+  // Fix VULN-04: session via cookie HttpOnly, rien de stocké côté client.
   currentUser = data.user;
   setupNav();
   showDashboard();
 }
 
-function logout() {
-  localStorage.removeItem("token");
-  localStorage.removeItem("user");
-  currentToken = null;
+async function logout() {
+  // Fix VULN-04: le serveur efface le cookie de session.
+  try {
+    await api("/auth/logout", { method: "POST" });
+  } catch {
+    /* ignore */
+  }
   currentUser = null;
   showLogin();
 }
@@ -130,8 +137,8 @@ async function showDashboard() {
   showPage("dashboard");
   document.getElementById("navbar").classList.remove("hidden");
 
-  // Vuln: l'API retourne TOUTES les notes — le filtre est côté client
-  // Un attaquant peut appeler GET /api/expenses directement pour tout voir
+  // Fix VULN-01: l'API ne renvoie que les notes de l'utilisateur; le filtrage
+  // d'autorisation est fait côté serveur (ce filtre client est purement cosmétique).
   const expenses = await api("/expenses");
 
   // Filtre côté client (contournable)
@@ -144,19 +151,20 @@ async function showDashboard() {
 
   if (!myExpenses.length) {
     tbody.innerHTML =
-      '<tr><td colspan="6" style="text-align:center; color:#9ca3af; padding:24px;">Aucune note de frais. <a href="#" onclick="showNewExpense()" style="color:#2563eb;">Créer la première</a></td></tr>';
+      '<tr><td colspan="6" style="text-align:center; color:#9ca3af; padding:24px;">Aucune note de frais. <a href="#" data-action="new-expense" style="color:#2563eb;">Créer la première</a></td></tr>';
     return;
   }
 
   myExpenses.forEach((e) => {
     const tr = document.createElement("tr");
+    // Fix VULN-03: échappement des valeurs contrôlées par l'utilisateur.
     tr.innerHTML = `
-      <td>${e.title}</td>
+      <td>${escapeHtml(e.title)}</td>
       <td class="amount">${Number(e.amount).toFixed(2)} €</td>
-      <td>${e.category}</td>
-      <td class="status-${e.status}">${e.status}</td>
+      <td>${escapeHtml(e.category)}</td>
+      <td class="status-${escapeHtml(e.status)}">${escapeHtml(e.status)}</td>
       <td>${new Date(e.createdAt).toLocaleDateString("fr-FR")}</td>
-      <td><button class="btn btn-primary btn-sm" onclick="showExpenseDetail(${e.id})">Voir</button></td>
+      <td><button class="btn btn-primary btn-sm" data-action="detail" data-id="${e.id}">Voir</button></td>
     `;
     tbody.appendChild(tr);
   });
@@ -188,7 +196,7 @@ async function createExpense() {
 // --- Expense detail ---
 async function showExpenseDetail(id) {
   currentExpenseId = id;
-  // Vuln: IDOR — n'importe quel id peut être passé ici
+  // Fix VULN-01: le serveur vérifie la propriété; un id d'autrui renvoie 404.
   const expense = await api("/expenses/" + id);
 
   if (expense.error) {
@@ -210,14 +218,14 @@ async function showExpenseDetail(id) {
   statusEl.textContent = expense.status;
   statusEl.className = "status-" + expense.status;
 
-  // VULN-03: XSS Stocké — innerHTML sans sanitisation
-  // Payload : <img src=x onerror="alert(localStorage.getItem('token'))">
-  document.getElementById("detail-description").innerHTML = expense.description;
+  // Fix VULN-03: textContent échappe automatiquement le HTML (pas d'exécution).
+  document.getElementById("detail-description").textContent = expense.description;
 }
 
 async function deleteCurrentExpense() {
   if (!confirm("Supprimer cette note de frais ?")) return;
-  // Vuln: IDOR — peut supprimer n'importe quelle note
+  // Fix VULN-01: le serveur refuse la suppression d'une note qui n'appartient
+  // pas à l'utilisateur (404).
   await api("/expenses/" + currentExpenseId, { method: "DELETE" });
   showDashboard();
 }
@@ -245,17 +253,18 @@ function renderAdminTable(expenses) {
 
   expenses.forEach((e) => {
     const tr = document.createElement("tr");
+    // Fix VULN-03: échappement des valeurs contrôlées par l'utilisateur.
     tr.innerHTML = `
-      <td>${e.user?.name || "ID " + e.userId}</td>
-      <td><a href="#" onclick="showExpenseDetail(${e.id})" style="color:#2563eb;">${e.title}</a></td>
+      <td>${escapeHtml(e.user?.name || "ID " + e.userId)}</td>
+      <td><a href="#" data-action="detail" data-id="${e.id}" style="color:#2563eb;">${escapeHtml(e.title)}</a></td>
       <td class="amount">${Number(e.amount).toFixed(2)} €</td>
-      <td class="status-${e.status}">${e.status}</td>
+      <td class="status-${escapeHtml(e.status)}">${escapeHtml(e.status)}</td>
       <td style="display:flex; gap:6px;">
         ${
           e.status === "pending"
-            ? `<button class="btn btn-success btn-sm" onclick="updateStatus(${e.id}, 'approved')">Approuver</button>
-               <button class="btn btn-danger btn-sm" onclick="updateStatus(${e.id}, 'rejected')">Rejeter</button>`
-            : `<span style="color:#9ca3af; font-size:12px;">${e.status}</span>`
+            ? `<button class="btn btn-success btn-sm" data-action="approve" data-id="${e.id}">Approuver</button>
+               <button class="btn btn-danger btn-sm" data-action="reject" data-id="${e.id}">Rejeter</button>`
+            : `<span style="color:#9ca3af; font-size:12px;">${escapeHtml(e.status)}</span>`
         }
       </td>
     `;
@@ -273,14 +282,44 @@ async function updateStatus(id, status) {
 
 async function searchExpenses() {
   const q = document.getElementById("search-input").value;
-  // Vuln: SQL Injection — la valeur de q est concaténée côté serveur
+  // La recherche est désormais paramétrée côté serveur (Fix VULN-02).
   const results = await api("/expenses/search?q=" + encodeURIComponent(q));
   if (!Array.isArray(results)) {
     document.getElementById("admin-tbody").innerHTML = `
       <tr><td colspan="5" style="font-family:monospace; font-size:12px; color:#dc2626;">
-        ${JSON.stringify(results)}
+        ${escapeHtml(JSON.stringify(results))}
       </td></tr>`;
     return;
   }
   renderAdminTable(results);
 }
+
+// --- Câblage des événements (Fix VULN-03/CSP: aucun handler inline) ---
+// Une CSP stricte bloque les attributs onclick; on utilise la délégation
+// d'événements sur des attributs data-action.
+const ACTIONS = {
+  login,
+  register,
+  logout,
+  dashboard: showDashboard,
+  admin: showAdmin,
+  "admin-reset": loadAdminExpenses,
+  "new-expense": showNewExpense,
+  "create-expense": createExpense,
+  "show-login": showLogin,
+  "show-register": showRegister,
+  "delete-expense": deleteCurrentExpense,
+  search: searchExpenses,
+  detail: (el) => showExpenseDetail(Number(el.dataset.id)),
+  approve: (el) => updateStatus(Number(el.dataset.id), "approved"),
+  reject: (el) => updateStatus(Number(el.dataset.id), "rejected"),
+};
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-action]");
+  if (!target) return;
+  const handler = ACTIONS[target.dataset.action];
+  if (!handler) return;
+  event.preventDefault();
+  handler(target);
+});

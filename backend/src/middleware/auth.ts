@@ -1,21 +1,29 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "../lib/auth";
+import { getJwtSecret } from "../lib/auth";
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  // Fix VULN-04: le token est lu depuis le cookie HttpOnly.
+  // Un en-tête Authorization: Bearer reste accepté en secours (clients API/tests).
+  const cookieToken = (req as any).cookies?.token as string | undefined;
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({ error: "Authentication required", detail: "No token provided" });
+  const headerToken =
+    authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : undefined;
+  const token = cookieToken || headerToken;
+
+  if (!token) {
+    return res.status(401).json({ error: "Authentication required" });
   }
 
-  const token = authHeader.split(" ")[1];
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as any;
+    const payload = jwt.verify(token, getJwtSecret()) as any;
     (req as any).user = payload;
     next();
-  } catch (err: any) {
-    // Vuln: révèle le détail de l'erreur JWT
-    return res.status(401).json({ error: "Invalid token", detail: err.message });
+  } catch {
+    // Fix VULN-06: message générique, aucun détail sur l'erreur JWT.
+    return res.status(401).json({ error: "Authentication required" });
   }
 }
 

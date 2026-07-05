@@ -93,12 +93,12 @@
 <nav id="navbar" class="hidden">
   <span class="brand">💶 NoteFrais</span>
   <div>
-    <a onclick="showDashboard()">Mes notes</a>
-    <a onclick="showNewExpense()">+ Nouvelle note</a>
+    <a data-action="dashboard">Mes notes</a>
+    <a data-action="new-expense">+ Nouvelle note</a>
     <span id="nav-admin-link" class="hidden">
-      <a onclick="showAdmin()">Administration</a>
+      <a data-action="admin">Administration</a>
     </span>
-    <a onclick="logout()" style="color:#f87171;">Déconnexion (<span id="nav-user-name"></span>)</a>
+    <a data-action="logout" style="color:#f87171;">Déconnexion (<span id="nav-user-name"></span>)</a>
   </div>
 </nav>
 
@@ -113,9 +113,9 @@
       <label>Mot de passe</label>
       <input id="login-password" type="password" placeholder="••••••••">
       <div id="login-error" class="error"></div>
-      <button class="btn btn-primary" onclick="login()" style="width:100%;">Se connecter</button>
+      <button class="btn btn-primary" data-action="login" style="width:100%;">Se connecter</button>
       <p style="margin-top:14px; font-size:13px; color:#555;">
-        Pas encore de compte ? <a href="#" onclick="showRegister()" style="color:#2563eb;">Créer un compte</a>
+        Pas encore de compte ? <a href="#" data-action="show-register" style="color:#2563eb;">Créer un compte</a>
       </p>
     </div>
   </div>
@@ -131,9 +131,9 @@
       <label>Mot de passe</label>
       <input id="register-password" type="password" placeholder="••••••••">
       <div id="register-error" class="error"></div>
-      <button class="btn btn-primary" onclick="register()" style="width:100%;">Créer mon compte</button>
+      <button class="btn btn-primary" data-action="register" style="width:100%;">Créer mon compte</button>
       <p style="margin-top:14px; font-size:13px; color:#555;">
-        <a href="#" onclick="showLogin()" style="color:#2563eb;">← Retour à la connexion</a>
+        <a href="#" data-action="show-login" style="color:#2563eb;">← Retour à la connexion</a>
       </p>
     </div>
   </div>
@@ -177,8 +177,8 @@
       <label>Description</label>
       <textarea id="expense-description" rows="4" placeholder="Détails de la dépense..."></textarea>
       <div id="expense-error" class="error"></div>
-      <button class="btn btn-primary" onclick="createExpense()">Soumettre</button>
-      <button class="btn btn-ghost" onclick="showDashboard()" style="margin-left:8px;">Annuler</button>
+      <button class="btn btn-primary" data-action="create-expense">Soumettre</button>
+      <button class="btn btn-ghost" data-action="dashboard" style="margin-left:8px;">Annuler</button>
     </div>
   </div>
 
@@ -197,11 +197,7 @@
 
       <div style="border-top:1px solid #f0f0f0; padding-top:16px;">
         <h4>Description</h4>
-        <!--
-          VULN-03: XSS Stocké
-          La description est insérée via innerHTML sans sanitisation.
-          Payload d'exploitation : <img src=x onerror="alert(localStorage.getItem('token'))">
-        -->
+        <!-- Fix VULN-03: la description est insérée via textContent (voir app.js). -->
         <div id="detail-description" style="margin-top:10px; font-size:14px; line-height:1.6;"></div>
       </div>
 
@@ -210,8 +206,8 @@
       </p>
 
       <div style="margin-top:20px; display:flex; gap:8px;">
-        <button class="btn btn-ghost btn-sm" onclick="showDashboard()">← Retour</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteCurrentExpense()">Supprimer</button>
+        <button class="btn btn-ghost btn-sm" data-action="dashboard">← Retour</button>
+        <button class="btn btn-danger btn-sm" data-action="delete-expense">Supprimer</button>
       </div>
     </div>
   </div>
@@ -222,8 +218,8 @@
       <h2>Administration — Toutes les notes de frais</h2>
       <div class="search-bar">
         <input id="search-input" placeholder="Rechercher dans les notes…" style="max-width:320px;">
-        <button class="btn btn-primary btn-sm" onclick="searchExpenses()">Rechercher</button>
-        <button class="btn btn-ghost btn-sm" onclick="loadAdminExpenses()">Réinitialiser</button>
+        <button class="btn btn-primary btn-sm" data-action="search">Rechercher</button>
+        <button class="btn btn-ghost btn-sm" data-action="admin-reset">Réinitialiser</button>
       </div>
       <table>
         <thead>

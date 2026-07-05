@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../src/lib/auth";
 
 const prisma = new PrismaClient();
 
@@ -7,11 +8,11 @@ async function main() {
   await prisma.expense.deleteMany();
   await prisma.user.deleteMany();
 
-  // Vuln: passwords stored in plaintext
+  // Fix VULN-04: mots de passe hachés (scrypt + sel) au lieu du clair.
   const alice = await prisma.user.create({
     data: {
       email: "alice@corp.local",
-      password: "password123",
+      password: hashPassword("password123"),
       name: "Alice Martin",
       role: "employee",
       department: "Ingénierie",
@@ -22,7 +23,7 @@ async function main() {
   const bob = await prisma.user.create({
     data: {
       email: "bob@corp.local",
-      password: "password123",
+      password: hashPassword("password123"),
       name: "Bob Dupont",
       role: "employee",
       department: "Marketing",
@@ -32,7 +33,7 @@ async function main() {
   const admin = await prisma.user.create({
     data: {
       email: "admin@corp.local",
-      password: "admin123",
+      password: hashPassword("admin123"),
       name: "Admin Finance",
       role: "admin",
       department: "Finance",

@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.db
 *.db-journal
+
+# Artefact de compilation du seed (le seed s'exécute via ts-node)
+backend/prisma/seed.js
+
+# Fix VULN-06: ne jamais committer les secrets / variables d'environnement
+.env
